@@ -1,0 +1,88 @@
+groups:
+  - name: fastapi_alerts
+    interval: 30s
+    rules:
+      # High HTTP 500 error rate
+      - alert: HighHTTP500ErrorRate
+        expr: |
+          (
+            rate(http_errors_total{status="500"}[5m]) 
+            / 
+            rate(http_requests_total[5m])
+          ) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+          service: fastapi
+        annotations:
+          summary: "High HTTP 500 error rate detected"
+          description: "FastAPI application has {{ $value | humanizePercentage }} error rate (threshold: 5%)"
+
+      # Service down
+      - alert: ServiceDown
+        expr: up{job="fastapi"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: fastapi
+        annotations:
+          summary: "FastAPI service is down"
+          description: "FastAPI application has been down for more than 1 minute"
+
+      # High request latency
+      - alert: HighRequestLatency
+        expr: |
+          histogram_quantile(0.95, 
+            rate(http_request_duration_seconds_bucket[5m])
+          ) > 1
+        for: 5m
+        labels:
+          severity: warning
+          service: fastapi
+        annotations:
+          summary: "High request latency detected"
+          description: "95th percentile latency is {{ $value }}s (threshold: 1s)"
+
+      # High active requests
+      - alert: HighActiveRequests
+        expr: http_requests_active > 100
+        for: 5m
+        labels:
+          severity: warning
+          service: fastapi
+        annotations:
+          summary: "High number of active requests"
+          description: "{{ $value }} active requests (threshold: 100)"
+
+  - name: infrastructure_alerts
+    interval: 30s
+    rules:
+      # Prometheus target down
+      - alert: PrometheusTargetDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prometheus target {{ $labels.job }} is down"
+          description: "Target {{ $labels.instance }} of job {{ $labels.job }} has been down for more than 2 minutes"
+
+      # Alertmanager down
+      - alert: AlertmanagerDown
+        expr: up{job="alertmanager"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Alertmanager is down"
+          description: "Alertmanager has been down for more than 1 minute"
+
+      # High scrape duration
+      - alert: HighScrapeDuration
+        expr: scrape_duration_seconds > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High scrape duration for {{ $labels.job }}"
+          description: "Scrape duration is {{ $value }}s (threshold: 1s)"
